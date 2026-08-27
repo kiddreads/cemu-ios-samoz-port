@@ -1,5 +1,11 @@
+#if defined(__APPLE__)
+// TARGET_OS_* are only defined once TargetConditionals.h is in scope. An
+// undefined macro evaluates to 0, so without this BOTH the iOS and the macOS
+// branch below compile to nothing -- a link error, not a compile error.
+#include <TargetConditionals.h>
+#endif
 // dear imgui: Renderer Backend for Metal
-// This needs to be used along with a Platform Backend (e.g. OSX)
+// This needs to be used along with a Platform Backend (e.g. OSX or iOS)
 
 // Implemented features:
 //  [X] Renderer: User texture binding. Use 'MTLTexture' as ImTextureID. Read the FAQ about ImTextureID!
@@ -33,6 +39,7 @@
 #include "imgui_impl_metal.h"
 #import <time.h>
 #import <Metal/Metal.h>
+#include <mach/mach_time.h>
 
 #pragma mark - Support classes
 
@@ -79,7 +86,18 @@ static ImGui_ImplMetal_Data*    ImGui_ImplMetal_CreateBackendData() { return IM_
 static ImGui_ImplMetal_Data*    ImGui_ImplMetal_GetBackendData()    { return ImGui::GetCurrentContext() ? (ImGui_ImplMetal_Data*)ImGui::GetIO().BackendRendererUserData : nullptr; }
 static void                     ImGui_ImplMetal_DestroyBackendData(){ IM_DELETE(ImGui_ImplMetal_GetBackendData()); }
 
-static inline CFTimeInterval    GetMachAbsoluteTimeInSeconds()      { return (CFTimeInterval)(double)(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9); }
+static inline CFTimeInterval    GetMachAbsoluteTimeInSeconds()
+{
+#if TARGET_OS_OSX
+    return (CFTimeInterval)(double)(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9);
+#else
+    static mach_timebase_info_data_t s_timebase_info = {0, 0};
+    if (s_timebase_info.denom == 0) {
+        mach_timebase_info(&s_timebase_info);
+    }
+    return (CFTimeInterval)((double)mach_absolute_time() * (double)s_timebase_info.numer / (double)s_timebase_info.denom / 1e9);
+#endif
+}
 
 #ifdef IMGUI_IMPL_METAL_CPP
 

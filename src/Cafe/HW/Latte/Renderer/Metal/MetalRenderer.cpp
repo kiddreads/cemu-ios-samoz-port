@@ -1,3 +1,9 @@
+#if defined(__APPLE__)
+// TARGET_OS_* are only defined once TargetConditionals.h is in scope. An
+// undefined macro evaluates to 0, so without this BOTH the iOS and the macOS
+// branch below compile to nothing -- a link error, not a compile error.
+#include <TargetConditionals.h>
+#endif
 #include "Cafe/HW/Latte/Renderer/Metal/MetalRenderer.h"
 #include "Cafe/HW/Latte/Renderer/Metal/MetalMemoryManager.h"
 #include "Cafe/HW/Latte/Renderer/Metal/LatteTextureMtl.h"
@@ -38,6 +44,7 @@ void LatteDraw_handleSpecialState8_clearAsDepth();
 
 std::vector<MetalRenderer::DeviceInfo> MetalRenderer::GetDevices()
 {
+#if TARGET_OS_OSX
     NS_STACK_SCOPED auto devices = MTL::CopyAllDevices();
     std::vector<MetalRenderer::DeviceInfo> result;
     result.reserve(devices->count());
@@ -48,84 +55,32 @@ std::vector<MetalRenderer::DeviceInfo> MetalRenderer::GetDevices()
     }
 
     return result;
+#elif TARGET_OS_IOS
+    // On iOS, only system default device is available
+    std::vector<MetalRenderer::DeviceInfo> result;
+    MTL::Device* device = MTL::CreateSystemDefaultDevice();
+    if (device)
+    {
+        result.push_back({std::string(device->name()->utf8String()), device->registryID()});
+        device->release();
+    }
+    return result;
+#endif
 }
 
 MetalRenderer::MetalRenderer()
 {
     // Options
-
-    // Position invariance
-    switch (g_current_game_profile->GetPositionInvariance())
-    {
-    case PositionInvariance::Auto:
-        switch (CafeSystem::GetForegroundTitleId())
-        {
-        // Bayonetta
-        case 0x0005000010157F00: // EUR
-        case 0x0005000010157E00: // USA
-        case 0x000500001014DB00: // JPN
-        // Bayonetta 2
-        case 0x0005000010172700: // EUR
-        case 0x0005000010172600: // USA
-        // Disney Planes
-        case 0x0005000010136900: // EUR
-        case 0x0005000010136A00: // EUR (TODO: check)
-        case 0x0005000010136B00: // EUR (TODO: check)
-        case 0x000500001011C500: // USA (TODO: check)
-        // LEGO STAR WARS: The Force Awakens
-        case 0x00050000101DAA00: // EUR
-        case 0x00050000101DAB00: // USA
-        // Mario Kart 8
-        case 0x000500001010ED00: // EUR
-        case 0x000500001010EC00: // USA
-        case 0x000500001010EB00: // JPN
-        case 0x0005000010183A00: // JPN (TODO: check)
-        // Minecraft: Story Mode
-        case 0x000500001020A300: // EUR
-        case 0x00050000101E0100: // USA
-        //case 0x000500001020a200: // USA
-        // Ninja Gaiden 3: Razor's Edge
-        case 0x0005000010110B00: // EUR
-        case 0x0005000010139B00: // EUR (TODO: check)
-        case 0x0005000010110A00: // USA
-        case 0x0005000010110900: // JPN
-        // Resident Evil: Revelations
-        case 0x000500001012B400: // EUR
-        case 0x000500001012CF00: // USA
-        // Star Fox Zero
-        case 0x00050000101B0500: // EUR
-        case 0x0005000010201C00: // EUR (TODO: check)
-        case 0x00050000101B0400: // USA
-        case 0x0005000010201B00: // USA (TODO: check)
-        // The Legend of Zelda: Breath of the Wild
-        case 0x00050000101C9500: // EUR
-        case 0x00050000101C9400: // USA
-        case 0x00050000101C9300: // JPN
-        // Wonderful 101
-        case 0x0005000010135300: // EUR
-        case 0x000500001012DC00: // USA
-        case 0x0005000010116300: // JPN
-        case 0x0005000010185600: // JPN (TODO: check)
-            m_positionInvariance = true;
-            break;
-        default:
-            m_positionInvariance = false;
-            break;
-        }
-        break;
-    case PositionInvariance::False:
-        m_positionInvariance = false;
-        break;
-    case PositionInvariance::True:
-        m_positionInvariance = true;
-        break;
-    }
+    // m_positionInvariance will be resolved in Initialize() on the GPU thread
+    // (not here in the constructor, since on iOS the renderer is built when a UIView exists,
+    // long before the title loads, causing a constructor-time read to always see title id 0)
 
     // Pick a device
     auto& config = GetConfig();
     const bool hasDeviceSet = config.mtl_graphic_device_uuid != 0;
 
     // If a device is set, try to find it
+#if TARGET_OS_OSX
     if (hasDeviceSet)
     {
         NS_STACK_SCOPED auto devices = MTL::CopyAllDevices();
@@ -139,6 +94,7 @@ MetalRenderer::MetalRenderer()
             }
         }
     }
+#endif
 
     if (!m_device)
     {
@@ -327,6 +283,74 @@ void MetalRenderer::Initialize()
 {
     Renderer::Initialize();
     RendererShaderMtl::Initialize();
+
+    // Resolve m_positionInvariance on the GPU thread after title is loaded
+    // (not in the constructor, where on iOS the renderer exists but the title hasn't loaded yet)
+    switch (g_current_game_profile->GetPositionInvariance())
+    {
+    case PositionInvariance::Auto:
+        switch (CafeSystem::GetForegroundTitleId())
+        {
+        // Bayonetta
+        case 0x0005000010157F00: // EUR
+        case 0x0005000010157E00: // USA
+        case 0x000500001014DB00: // JPN
+        // Bayonetta 2
+        case 0x0005000010172700: // EUR
+        case 0x0005000010172600: // USA
+        // Disney Planes
+        case 0x0005000010136900: // EUR
+        case 0x0005000010136A00: // EUR (TODO: check)
+        case 0x0005000010136B00: // EUR (TODO: check)
+        case 0x000500001011C500: // USA (TODO: check)
+        // LEGO STAR WARS: The Force Awakens
+        case 0x00050000101DAA00: // EUR
+        case 0x00050000101DAB00: // USA
+        // Mario Kart 8
+        case 0x000500001010ED00: // EUR
+        case 0x000500001010EC00: // USA
+        case 0x000500001010EB00: // JPN
+        case 0x0005000010183A00: // JPN (TODO: check)
+        // Minecraft: Story Mode
+        case 0x000500001020A300: // EUR
+        case 0x00050000101E0100: // USA
+        //case 0x000500001020a200: // USA
+        // Ninja Gaiden 3: Razor's Edge
+        case 0x0005000010110B00: // EUR
+        case 0x0005000010139B00: // EUR (TODO: check)
+        case 0x0005000010110A00: // USA
+        case 0x0005000010110900: // JPN
+        // Resident Evil: Revelations
+        case 0x000500001012B400: // EUR
+        case 0x000500001012CF00: // USA
+        // Star Fox Zero
+        case 0x00050000101B0500: // EUR
+        case 0x0005000010201C00: // EUR (TODO: check)
+        case 0x00050000101B0400: // USA
+        case 0x0005000010201B00: // USA (TODO: check)
+        // The Legend of Zelda: Breath of the Wild
+        case 0x00050000101C9500: // EUR
+        case 0x00050000101C9400: // USA
+        case 0x00050000101C9300: // JPN
+        // Wonderful 101
+        case 0x0005000010135300: // EUR
+        case 0x000500001012DC00: // USA
+        case 0x0005000010116300: // JPN
+        case 0x0005000010185600: // JPN (TODO: check)
+            m_positionInvariance = true;
+            break;
+        default:
+            m_positionInvariance = false;
+            break;
+        }
+        break;
+    case PositionInvariance::False:
+        m_positionInvariance = false;
+        break;
+    case PositionInvariance::True:
+        m_positionInvariance = true;
+        break;
+    }
 }
 
 void MetalRenderer::Shutdown()

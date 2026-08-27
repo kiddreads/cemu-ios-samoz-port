@@ -1,10 +1,16 @@
+#if defined(__APPLE__)
+// TARGET_OS_* are only defined once TargetConditionals.h is in scope. An
+// undefined macro evaluates to 0, so without this BOTH the iOS and the macOS
+// branch below compile to nothing -- a link error, not a compile error.
+#include <TargetConditionals.h>
+#endif
 #include "input/api/DSU/DSUControllerProvider.h"
 #include "input/api/DSU/DSUController.h"
 
 #if BOOST_OS_WINDOWS
 #include <boost/asio/detail/socket_option.hpp>
 #include <winsock2.h>
-#elif BOOST_OS_LINUX || BOOST_OS_MACOS
+#elif BOOST_OS_LINUX || BOOST_OS_MACOS || TARGET_OS_IOS
 #include <sys/time.h>
 #include <sys/socket.h>
 #endif
@@ -88,7 +94,7 @@ bool DSUControllerProvider::connect()
         // set timeout for our threads to give a chance to exit
 #if BOOST_OS_WINDOWS
         m_socket.set_option(boost::asio::detail::socket_option::integer<SOL_SOCKET, SO_RCVTIMEO>{200});
-#elif BOOST_OS_LINUX || BOOST_OS_MACOS
+#elif BOOST_OS_LINUX || BOOST_OS_MACOS || TARGET_OS_IOS
         timeval timeout{.tv_usec = 200 * 1000};
         setsockopt(m_socket.native_handle(), SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeval));
 #endif

@@ -1,3 +1,9 @@
+#if defined(__APPLE__)
+// TARGET_OS_* are only defined once TargetConditionals.h is in scope. An
+// undefined macro evaluates to 0, so without this BOTH the iOS and the macOS
+// branch below compile to nothing -- a link error, not a compile error.
+#include <TargetConditionals.h>
+#endif
 #include "helpers.h"
 
 #include <algorithm> 
@@ -143,7 +149,7 @@ void SetThreadName(const char* name)
 	}
 #pragma warning(pop)
 #endif
-#elif BOOST_OS_MACOS
+#elif TARGET_OS_OSX || TARGET_OS_IOS
 	pthread_setname_np(name);
 #else
 	if(std::strlen(name) > 15)

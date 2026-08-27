@@ -15,7 +15,10 @@
 #include <X11/extensions/Xrender.h>
 #include <X11/Xutil.h>
 #include "Common/unix/platform.h"
-#elif BOOST_OS_MACOS
+#elif defined(__APPLE__)
+// On Apple platforms, use TargetConditionals.h for precise platform detection
+// (BOOST_OS_MACOS can evaluate true on iOS in some boost versions - use TARGET_OS_* instead)
+#include <TargetConditionals.h>
 #include <libkern/OSByteOrder.h>
 #include "Common/unix/platform.h"
 #endif

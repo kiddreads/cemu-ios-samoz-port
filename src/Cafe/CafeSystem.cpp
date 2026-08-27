@@ -1,3 +1,9 @@
+#if defined(__APPLE__)
+// TARGET_OS_* are only defined once TargetConditionals.h is in scope. An
+// undefined macro evaluates to 0, so without this BOTH the iOS and the macOS
+// branch below compile to nothing -- a link error, not a compile error.
+#include <TargetConditionals.h>
+#endif
 #include "Cafe/OS/common/OSCommon.h"
 #include "WindowSystem.h"
 #include "Cafe/OS/libs/gx2/GX2.h"
@@ -69,7 +75,7 @@
 
 #if BOOST_OS_LINUX
 #include <sys/sysinfo.h>
-#elif BOOST_OS_MACOS || BOOST_OS_BSD
+#elif TARGET_OS_IOS || BOOST_OS_MACOS || BOOST_OS_BSD
 #include <sys/types.h>
 #include <sys/sysctl.h>
 #endif
@@ -480,7 +486,7 @@ namespace CafeSystem
 		struct sysinfo info {};
 		sysinfo(&info);
 		cemuLog_log(LogType::Force, "RAM: {}MB", ((static_cast<uint64_t>(info.totalram) * info.mem_unit) / 1024LL / 1024LL));
-		#elif BOOST_OS_MACOS
+		#elif TARGET_OS_IOS || BOOST_OS_MACOS
 		int64_t totalRam;
 		size_t size = sizeof(totalRam);
 		int result = sysctlbyname("hw.memsize", &totalRam, &size, NULL, 0);
@@ -538,6 +544,8 @@ namespace CafeSystem
 		}
 		else
 			platform = "Linux";
+		#elif TARGET_OS_IOS
+		platform = "iOS";
 		#elif BOOST_OS_MACOS
 		platform = "MacOS";
 		#elif BOOST_OS_BSD

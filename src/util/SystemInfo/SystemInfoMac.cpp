@@ -10,6 +10,8 @@
 #include <mach/mach_host.h>
 #include <mach/kern_return.h>
 
+// This file uses Darwin Mach APIs available on both macOS and iOS
+
 // borrowed from https://en.wikichip.org/wiki/resident_set_size#OS_X
 uint64 QueryRamUsage()
 {

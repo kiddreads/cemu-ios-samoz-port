@@ -1,3 +1,9 @@
+#if defined(__APPLE__)
+// TARGET_OS_* are only defined once TargetConditionals.h is in scope. An
+// undefined macro evaluates to 0, so without this BOTH the iOS and the macOS
+// branch below compile to nothing -- a link error, not a compile error.
+#include <TargetConditionals.h>
+#endif
 #ifndef _VULKAN_API_
 #define _VULKAN_API_
 
@@ -142,7 +148,7 @@ VKFUNC_INSTANCE(vkCreateWaylandSurfaceKHR);
 VKFUNC_INSTANCE(vkCreateWin32SurfaceKHR);
 #endif
 
-#if BOOST_OS_MACOS
+#if TARGET_OS_IOS || TARGET_OS_OSX
 VKFUNC_INSTANCE(vkCreateMetalSurfaceEXT);
 #endif
 

@@ -1,3 +1,9 @@
+#if defined(__APPLE__)
+// TARGET_OS_* are only defined once TargetConditionals.h is in scope. An
+// undefined macro evaluates to 0, so without this BOTH the iOS and the macOS
+// branch below compile to nothing -- a link error, not a compile error.
+#include <TargetConditionals.h>
+#endif
 #include "Cafe/HW/Latte/Renderer/OpenGL/OpenGLRenderer.h"
 #include "WindowSystem.h"
 
@@ -292,6 +298,13 @@ EGLAPI EGLBoolean EGLAPIENTRY eglSwapInterval(EGLDisplay dpy, EGLint interval)
 void LoadOpenGLImports()
 {
 	cemu_assert_unimplemented();
+}
+#elif TARGET_OS_IOS
+void LoadOpenGLImports()
+{
+	// OpenGL is not available on iOS. Metal and Vulkan are the rendering backends.
+	cemuLog_log(LogType::Force, "Fatal: OpenGL renderer cannot be used on iOS. Metal or Vulkan backend required.");
+	cemu_assert_debug(false);
 }
 #endif
 

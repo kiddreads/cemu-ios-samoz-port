@@ -13,11 +13,20 @@ if(MSVC)
 	add_compile_definitions(WIN32_LEAN_AND_MEAN CURL_STATICLIB)
 elseif(UNIX)
 	if(APPLE)
-		add_compile_definitions(
-			_XOPEN_SOURCE
-			VK_USE_PLATFORM_MACOS_MVK
-			VK_USE_PLATFORM_METAL_EXT
-		)
+		if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+			# iOS does not support VK_USE_PLATFORM_MACOS_MVK
+			add_compile_definitions(
+				_XOPEN_SOURCE
+				VK_USE_PLATFORM_METAL_EXT
+			)
+		else()
+			# macOS supports both Metal and Vulkan/MoltenVK
+			add_compile_definitions(
+				_XOPEN_SOURCE
+				VK_USE_PLATFORM_MACOS_MVK
+				VK_USE_PLATFORM_METAL_EXT
+			)
+		endif()
 	else()
 		add_compile_definitions(
 			VK_USE_PLATFORM_XLIB_KHR # legacy. Do we need to support XLIB surfaces?
@@ -59,6 +68,9 @@ add_subdirectory(util)
 add_subdirectory(imgui)
 add_subdirectory(resource)
 
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+
+# Desktop/macOS executable target
 add_executable(CemuBin
 	main.cpp
 	mainLLE.cpp
@@ -182,4 +194,6 @@ endif()
 
 if (BSD)
 	target_link_libraries(CemuBin PRIVATE execinfo SPIRV-Tools SPIRV-Tools-opt)
+endif()
+
 endif()

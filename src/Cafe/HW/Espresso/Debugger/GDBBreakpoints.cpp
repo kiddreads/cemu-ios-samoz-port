@@ -1,3 +1,9 @@
+#if defined(__APPLE__)
+// TARGET_OS_* are only defined once TargetConditionals.h is in scope. An
+// undefined macro evaluates to 0, so without this BOTH the iOS and the macOS
+// branch below compile to nothing -- a link error, not a compile error.
+#include <TargetConditionals.h>
+#endif
 #include "GDBBreakpoints.h"
 #include "Debugger.h"
 #include "Cafe/HW/Espresso/Recompiler/PPCRecompiler.h"
@@ -150,7 +156,9 @@ namespace coreinit
 GDBServer::AccessBreakpoint::AccessBreakpoint(MPTR address, AccessPointType type)
 	: m_address(address), m_type(type)
 {
-#if defined(ARCH_X86_64) && BOOST_OS_WINDOWS
+#if TARGET_OS_IOS
+	cemuLog_log(LogType::Force, "Debugger read/write breakpoints are not supported on iOS.");
+#elif defined(ARCH_X86_64) && BOOST_OS_WINDOWS
 	for (auto& hThreadNH : coreinit::OSGetSchedulerThreads())
 	{
 		HANDLE hThread = (HANDLE)hThreadNH;
@@ -223,13 +231,15 @@ GDBServer::AccessBreakpoint::AccessBreakpoint(MPTR address, AccessPointType type
 	// wait for child process
 	waitpid(child, nullptr, 0);
 #else
-	cemuLog_log(LogType::Force, "Debugger read/write breakpoints are not supported on non-x86 CPUs yet.");
+	cemuLog_log(LogType::Force, "Debugger read/write breakpoints are not supported on this platform.");
 #endif
 }
 
 GDBServer::AccessBreakpoint::~AccessBreakpoint()
 {
-#if defined(ARCH_X86_64) && BOOST_OS_WINDOWS
+#if TARGET_OS_IOS
+	// No-op on iOS - hardware breakpoints not available
+#elif defined(ARCH_X86_64) && BOOST_OS_WINDOWS
 	for (auto& hThreadNH : coreinit::OSGetSchedulerThreads())
 	{
 		HANDLE hThread = (HANDLE)hThreadNH;

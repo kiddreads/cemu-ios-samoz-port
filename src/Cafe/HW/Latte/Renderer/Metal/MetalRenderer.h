@@ -476,7 +476,7 @@ private:
 	MetalPerformanceMonitor m_performanceMonitor;
 
 	// Options
-	bool m_positionInvariance;
+	bool m_positionInvariance = false;
 
 	// Metal objects
 	MTL::Device* m_device = nullptr;

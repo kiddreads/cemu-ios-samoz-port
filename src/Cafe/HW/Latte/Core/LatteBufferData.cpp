@@ -1,3 +1,9 @@
+#if defined(__APPLE__)
+// TARGET_OS_* are only defined once TargetConditionals.h is in scope. An
+// undefined macro evaluates to 0, so without this BOTH the iOS and the macOS
+// branch below compile to nothing -- a link error, not a compile error.
+#include <TargetConditionals.h>
+#endif
 #include "Cafe/HW/Latte/ISA/RegDefines.h"
 #include "Cafe/HW/Latte/Renderer/Renderer.h"
 #include "Cafe/HW/Latte/Core/Latte.h"
@@ -196,7 +202,11 @@ bool LatteBufferCache_Sync(uint32 minIndex, uint32 maxIndex, uint32 baseInstance
 			fixedBufferSize += 128;
 
 
-#if BOOST_OS_MACOS
+// Must match VulkanPipelineCompiler::InitVertexInputState, which pads the declared
+// binding stride to 4 bytes on BOTH iOS and macOS. If the pipeline declares a padded
+// stride but the buffer is not regenerated to match, vertex data is read at the wrong
+// pitch -- garbage geometry, nothing in the log.
+#if TARGET_OS_OSX || TARGET_OS_IOS
 		if(bufferStride % 4 != 0)
 		{
 		    if (g_renderer->GetType() == RendererAPI::Vulkan)

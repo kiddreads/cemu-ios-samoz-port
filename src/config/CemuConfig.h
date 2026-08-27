@@ -1,5 +1,12 @@
 #pragma once
 
+#if defined(__APPLE__)
+// TARGET_OS_* are only defined once TargetConditionals.h is in scope. An
+// undefined macro evaluates to 0, so without this BOTH the iOS and the macOS
+// branch below compile to nothing -- a link error, not a compile error.
+#include <TargetConditionals.h>
+#endif
+
 #include "ConfigValue.h"
 #include "XMLConfig.h"
 
@@ -401,7 +408,8 @@ struct CemuConfig
 	ConfigValue<std::string> proxy_server{};
 
 	// temporary workaround because feature crashes on macOS
-#if BOOST_OS_MACOS
+	// On iOS, screensaver control is not applicable; disable the feature
+#if BOOST_OS_MACOS || TARGET_OS_IOS
 #define DISABLE_SCREENSAVER_DEFAULT false
 #else
 #define DISABLE_SCREENSAVER_DEFAULT true

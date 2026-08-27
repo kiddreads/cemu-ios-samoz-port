@@ -1,9 +1,15 @@
+#if defined(__APPLE__)
+// TARGET_OS_* are only defined once TargetConditionals.h is in scope. An
+// undefined macro evaluates to 0, so without this BOTH the iOS and the macOS
+// branch below compile to nothing -- a link error, not a compile error.
+#include <TargetConditionals.h>
+#endif
 #include "Cafe/HW/Latte/Renderer/Vulkan/VulkanAPI.h"
 #define VKFUNC_DEFINE
 #include "Cafe/HW/Latte/Renderer/Vulkan/VulkanAPI.h"
 #include <numeric> // for std::iota
 
-#if BOOST_OS_LINUX || BOOST_OS_MACOS || BOOST_OS_BSD
+#if BOOST_OS_LINUX || BOOST_OS_BSD || TARGET_OS_IOS || TARGET_OS_OSX
 #include <dlfcn.h>
 #endif
 
@@ -142,8 +148,15 @@ void* dlopen_vulkan_loader()
 	void* vulkan_so = dlopen("libvulkan.so", RTLD_NOW);
 	if(!vulkan_so)
 		vulkan_so = dlopen("libvulkan.so.1", RTLD_NOW);
-#elif BOOST_OS_MACOS
+#elif TARGET_OS_OSX
 	void* vulkan_so = dlopen("libMoltenVK.dylib", RTLD_NOW);
+#elif TARGET_OS_IOS
+	void* vulkan_so = dlopen(nullptr, RTLD_NOW);
+	// iOS links MoltenVK statically, so there is no dylib to open -- the Vulkan entry
+	// points are already symbols in this executable's own image, and dlopen(nullptr)
+	// returns a handle to that image so the dlsym() calls below resolve unchanged.
+	// dlopen("@rpath/...") does NOT work here: @rpath is resolved by dyld from the
+	// calling image's LC_RPATH load commands, which a static MoltenVK never produces.
 #endif
 	return vulkan_so;
 }

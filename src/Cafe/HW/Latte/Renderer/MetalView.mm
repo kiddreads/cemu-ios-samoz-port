@@ -1,6 +1,18 @@
+#if defined(__APPLE__)
+// TARGET_OS_* are only defined once TargetConditionals.h is in scope. An
+// undefined macro evaluates to 0, so without this BOTH the iOS and the macOS
+// branch below compile to nothing -- a link error, not a compile error.
+#include <TargetConditionals.h>
+#endif
 #include "Cafe/HW/Latte/Renderer/MetalView.h"
 
 @implementation MetalView
+
+#if TARGET_OS_IOS
+
++(Class) layerClass { return [CAMetalLayer class]; }
+
+#elif TARGET_OS_OSX
 
 -(BOOL) wantsUpdateLayer { return YES; }
 
@@ -23,4 +35,7 @@
 	layer.contentsScale = newScale;
 	return YES;
 }
+
+#endif
+
 @end

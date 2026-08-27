@@ -1,3 +1,9 @@
+#if defined(__APPLE__)
+// TARGET_OS_* are only defined once TargetConditionals.h is in scope. An
+// undefined macro evaluates to 0, so without this BOTH the iOS and the macOS
+// branch below compile to nothing -- a link error, not a compile error.
+#include <TargetConditionals.h>
+#endif
 #include "WindowSystem.h"
 #include "util/crypto/aes128.h"
 #include "Cafe/OS/RPL/rpl.h"
@@ -36,6 +42,9 @@
 #if BOOST_OS_LINUX
 #define _putenv(__s) putenv((char*)(__s))
 #include <sys/sysinfo.h>
+#elif TARGET_OS_IOS
+#define _putenv(__s) putenv((char*)(__s))
+#include <sys/types.h>
 #elif BOOST_OS_MACOS || BOOST_OS_BSD
 #define _putenv(__s) putenv((char*)(__s))
 #include <sys/types.h>
@@ -253,7 +262,7 @@ int main(int argc, char* argv[])
 	return 0;
 }
 
-#else
+#elif !TARGET_OS_IOS
 
 int BreathOfTheWildChildProcessMain();
 int main(int argc, char *argv[])
@@ -271,6 +280,11 @@ int main(int argc, char *argv[])
 	WindowSystem::Create();
 	return 0;
 }
+
+#else
+// iOS target: Entry point is UIApplicationDelegate, not main()
+// The iOS build must provide a UIApplicationDelegate implementation
+// to handle application startup instead of using this desktop main().
 #endif
 
 extern "C" DLLEXPORT uint64 gameMeta_getTitleId()

@@ -1,5 +1,12 @@
 #pragma once
 
+#if defined(__APPLE__)
+// TARGET_OS_* are only defined once TargetConditionals.h is in scope. An
+// undefined macro evaluates to 0, so without this BOTH the iOS and the macOS
+// branch below compile to nothing -- a link error, not a compile error.
+#include <TargetConditionals.h>
+#endif
+
 #include <Foundation/Foundation.hpp>
 #include <Metal/Metal.hpp>
 
@@ -18,7 +25,13 @@ struct MetalPixelFormatSupport
         m_supportsR8Unorm_sRGB = device->supportsFamily(MTL::GPUFamilyApple1);
         m_supportsRG8Unorm_sRGB = device->supportsFamily(MTL::GPUFamilyApple1);
         m_supportsPacked16BitFormats = device->supportsFamily(MTL::GPUFamilyApple1);
+#if TARGET_OS_IOS
+        // depth24Stencil8PixelFormatSupported is macOS-only; crashes on iOS with "unrecognized selector"
+        // On iOS, D24S8 is unsupported; use MTLPixelFormatDepth32Float_Stencil8 instead
+        m_supportsDepth24Unorm_Stencil8 = false;
+#elif TARGET_OS_OSX
         m_supportsDepth24Unorm_Stencil8 = device->depth24Stencil8PixelFormatSupported();
+#endif
 	}
 };
 
@@ -107,6 +120,11 @@ inline bool FormatIsRenderable(Latte::E_GX2SURFFMT format)
 template <typename... T>
 inline bool executeCommand(fmt::format_string<T...> fmt, T&&... args) {
     std::string command = fmt::format(fmt, std::forward<T>(args)...);
+#if TARGET_OS_IOS
+    // system() does not exist on iOS; shell commands are not available in app sandbox
+    cemuLog_log(LogType::Force, "executeCommand not available on iOS: \"{}\"", command);
+    return false;
+#elif TARGET_OS_OSX
     int res = system(command.c_str());
     if (res != 0)
     {
@@ -115,6 +133,7 @@ inline bool executeCommand(fmt::format_string<T...> fmt, T&&... args) {
     }
 
     return true;
+#endif
 }
 
 /*

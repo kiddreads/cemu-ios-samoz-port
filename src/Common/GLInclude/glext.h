@@ -1,9 +1,17 @@
+#if defined(__APPLE__)
+// TARGET_OS_* are only defined once TargetConditionals.h is in scope. An
+// undefined macro evaluates to 0, so without this BOTH the iOS and the macOS
+// branch below compile to nothing -- a link error, not a compile error.
+#include <TargetConditionals.h>
+#endif
 #ifndef __gl_glext_custom_h_
 #define __gl_glext_custom_h_ 1
+#if !TARGET_OS_IOS
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
 
 /*
 ** Copyright 2013-2020 The Khronos Group Inc.
@@ -14118,4 +14126,6 @@ GLAPI void APIENTRY glReplacementCodeuiTexCoord2fColor4fNormal3fVertex3fvSUN (co
 }
 #endif
 
-#endif
+#endif /* !TARGET_OS_IOS */
+
+#endif /* __gl_glext_custom_h_ */

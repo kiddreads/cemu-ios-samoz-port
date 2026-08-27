@@ -1,3 +1,9 @@
+#if defined(__APPLE__)
+// TARGET_OS_* are only defined once TargetConditionals.h is in scope. An
+// undefined macro evaluates to 0, so without this BOTH the iOS and the macOS
+// branch below compile to nothing -- a link error, not a compile error.
+#include <TargetConditionals.h>
+#endif
 #include "Cafe/HW/Latte/Renderer/Vulkan/VulkanRenderer.h"
 #include "Cafe/HW/Latte/Renderer/Vulkan/VulkanAPI.h"
 #include "Cafe/HW/Latte/Renderer/Vulkan/LatteTextureVk.h"
@@ -119,7 +125,11 @@ std::vector<VulkanRenderer::DeviceInfo> VulkanRenderer::GetDevices()
 	else if (backend == WindowSystem::WindowHandleInfo::Backend::Wayland)
 		requiredExtensions.emplace_back(VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME);
 	#endif
-	#elif BOOST_OS_MACOS
+	#elif TARGET_OS_IOS || TARGET_OS_OSX
+	// Both iOS and macOS reach Vulkan through MoltenVK, which exposes the same
+	// VK_EXT_metal_surface extension. This must stay an #elif: it is a branch of
+	// the BOOST_OS_WINDOWS / BOOST_OS_LINUX chain opened above, and reopening it
+	// as a new #if leaves that chain without its #endif.
 	requiredExtensions.emplace_back(VK_EXT_METAL_SURFACE_EXTENSION_NAME);
 	#endif
 
@@ -620,7 +630,11 @@ VulkanRenderer::VulkanRenderer()
 	deviceFeatures.imageCubeArray = VK_TRUE;
 	//moltenVK supports logicOp via private api
 	deviceFeatures.logicOp = VK_TRUE;
-#if !BOOST_OS_MACOS
+#if TARGET_OS_IOS
+	deviceFeatures.geometryShader = VK_FALSE; // MoltenVK on iOS may not support geometry shaders
+#elif TARGET_OS_OSX
+	deviceFeatures.geometryShader = VK_TRUE;
+#else
 	deviceFeatures.geometryShader = VK_TRUE;
 #endif
 	deviceFeatures.occlusionQueryPrecise = VK_TRUE;
@@ -1436,7 +1450,11 @@ std::vector<const char*> VulkanRenderer::CheckInstanceExtensionSupport(FeatureCo
 	else if (backend == WindowSystem::WindowHandleInfo::Backend::Wayland)
 		requiredInstanceExtensions.emplace_back(VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME);
 	#endif
-	#elif BOOST_OS_MACOS
+	#elif TARGET_OS_IOS || TARGET_OS_OSX
+	// Both iOS and macOS reach Vulkan through MoltenVK, which exposes the same
+	// VK_EXT_metal_surface extension. This must stay an #elif: it is a branch of
+	// the BOOST_OS_WINDOWS / BOOST_OS_LINUX chain opened above, and reopening it
+	// as a new #if leaves that chain without its #endif.
 	requiredInstanceExtensions.emplace_back(VK_EXT_METAL_SURFACE_EXTENSION_NAME);
 	#endif
 	if (cemuLog_isLoggingEnabled(LogType::VulkanValidation))

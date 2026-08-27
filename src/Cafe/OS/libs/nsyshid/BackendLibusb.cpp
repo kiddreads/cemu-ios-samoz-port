@@ -1,3 +1,9 @@
+#if defined(__APPLE__)
+// TARGET_OS_* are only defined once TargetConditionals.h is in scope. An
+// undefined macro evaluates to 0, so without this BOTH the iOS and the macOS
+// branch below compile to nothing -- a link error, not a compile error.
+#include <TargetConditionals.h>
+#endif
 #include "BackendLibusb.h"
 
 namespace nsyshid::backend::libusb
@@ -763,9 +769,10 @@ namespace nsyshid::backend::libusb
 	int DeviceLibusb::ClaimAllInterfaces(uint8 config_num)
 	{
 		const int ret = DoForEachInterface(m_config_descriptors, config_num, [this](uint8 i) {
-		// On macos detaching would fail without root or entitlement.
-		// We assume user is using GCAdapterDriver and therefore don't want to detach anything
-#if !defined(__APPLE__)
+		// On macOS/iOS, kernel driver detaching is not applicable or not permitted.
+		// macOS requires root/entitlement, iOS has no raw USB access.
+		// We assume desktop users on other platforms might be using GCAdapterDriver.
+#if !TARGET_OS_IOS && !TARGET_OS_OSX
 			if (libusb_kernel_driver_active(this->m_libusbHandle, i))
 			{
 				const int ret2 = libusb_detach_kernel_driver(this->m_libusbHandle, i);
